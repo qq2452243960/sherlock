@@ -1,0 +1,50 @@
+plugins { id 'com.android.application'; id 'com.chaquo.python' }
+android {
+    namespace 'cn.pppyl.sherlock'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cn.pppyl.sherlock'
+        minSdk 24
+        targetSdk 35
+        versionCode 100
+        versionName '1.0.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv('SHERLOCK_KEYSTORE')
+            if (keystorePath) {
+                storeFile file(keystorePath)
+            }
+            storePassword System.getenv('SHERLOCK_KEYSTORE_PASSWORD')
+            keyAlias 'sherlock'
+            keyPassword System.getenv('SHERLOCK_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.release; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+chaquopy {
+    defaultConfig {
+        version = '3.12'
+        extractPackages('sherlock_project')
+        buildPython(System.getenv('SHERLOCK_BUILD_PYTHON') ?: 'python3.12')
+        pip {
+            // Pure-Python wheels only, from PyPI. MarkupSafe (Flask dep)
+            // comes from Chaquopy's own native index.
+            install 'Flask==3.1.2'
+            install 'waitress==3.0.2'
+            install 'requests==2.32.3'
+            install 'requests-futures==1.0.2'
+            install 'colorama==0.4.6'
+            install 'tomli==2.2.1'
+            install 'PySocks==1.7.1'
+            // charset-normalizer is a requests dep; pin a version that
+            // ships a py3-none-any wheel so Chaquopy pip can install it.
+            install 'charset-normalizer==3.4.1'
+        }
+    }
+    sourceSets { main { srcDir 'src/main/python' } }
+}
