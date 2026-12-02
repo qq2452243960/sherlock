@@ -1,0 +1,54 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage Sherlock Python sources
+        run: |
+          cp -r sherlock_project android/app/src/main/python/sherlock_project
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.10.2'
+      - name: Ensure Android SDK 35
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null || true
+          fi
+      - name: Generate release keystore
+        run: |
+          PASS=$(openssl rand -hex 16)
+          echo "SHERLOCK_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "SHERLOCK_KEYSTORE=$RUNNER_TEMP/sherlock.keystore" >> "$GITHUB_ENV"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/sherlock.keystore" \
+            -storepass "$PASS" -keypass "$PASS" -alias sherlock \
+            -keyalg RSA -keysize 3072 -validity 10000 \
+            -dname 'CN=Sherlock, O=pppyl'
+      - name: Build Android APK
+        run: |
+          set -o pipefail
+          gradle --no-daemon -p android assembleRelease 2>&1 | tee android-build.log
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sherlock-1.0.0-Android-arm64
+          path: android/app/build/outputs/apk/release/app-release.apk
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-log
+          path: android-build.log
