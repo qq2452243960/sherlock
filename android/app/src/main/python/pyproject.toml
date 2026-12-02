@@ -1,0 +1,6 @@
+# Minimal pyproject for the Android bundle.
+# sherlock_project/__init__.py falls back to this file for its version
+# when no installed distribution metadata is found.
+[tool.poetry]
+name = "sherlock_project"
+version = "0.16.2"
